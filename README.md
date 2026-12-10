@@ -4,8 +4,8 @@ A visual ETL designer. You build a mapping by dragging sources, filters, joiners
 
 The repo has two parts:
 
-- **`studio/`**: the original browser app. It runs completely in the tab on DuckDB-WASM, with column-level lineage, a workflow designer, data quality rules, and export to Snowflake SQL, PySpark or dbt. This is what the live site serves: https://theraghavraman.github.io/dataforge/
-- **The root**: a team server (2.1.0-rc2) written in Python/FastAPI. Several people can share projects, and jobs and schedules keep running when nobody has the browser open.
+- `studio/`: the original browser app. It runs completely in the tab on DuckDB-WASM, with column-level lineage, a workflow designer, data quality rules, and export to Snowflake SQL, PySpark or dbt. This is what the live site serves: https://theraghavraman.github.io/dataforge/
+- The root: a team server (2.1.0-rc2) written in Python/FastAPI. Several people can share projects, and jobs and schedules keep running when nobody has the browser open.
 
 ## Trying the studio
 
@@ -32,11 +32,11 @@ To load the sample pipeline: `python scripts/load_example.py --email you@example
 
 ## What the server does
 
-- **Accounts:** Argon2id passwords, TOTP MFA with recovery codes, optional OIDC sign-in, and owner/editor/viewer roles for each workspace.
-- **Projects:** shared projects and CSV files, with the last 20 revisions kept. Restoring an old one saves it as a new revision.
-- **Running jobs:** pipelines run as read-only SQLite subprocesses, with a queue, cancellation, schedules and optional approval by a second owner.
-- **Backups:** encrypted (AES-GCM). They restore to a new directory, with sessions revoked and schedules paused.
-- **Notifications:** email and webhooks, plus an optional S3 copy of backups.
+- Accounts: Argon2id passwords, TOTP MFA with recovery codes, optional OIDC sign-in, and owner/editor/viewer roles for each workspace.
+- Projects: shared projects and CSV files, with the last 20 revisions kept. Restoring an old one saves it as a new revision.
+- Running jobs: pipelines run as read-only SQLite subprocesses, with a queue, cancellation, schedules and optional approval by a second owner.
+- Backups: encrypted (AES-GCM). They restore to a new directory, with sessions revoked and schedules paused.
+- Notifications: email and webhooks, plus an optional S3 copy of backups.
 
 The server's compiler handles 13 node types: CSV source, filter, expression, sorter, aggregator, joiner, union, rank, router and the CSV/JSON/preview/reject targets. SCD, lookup, Excel/Parquet and raw SQL nodes only run in the browser studio for now. Details are in [docs/PIPELINES.md](docs/PIPELINES.md).
 
