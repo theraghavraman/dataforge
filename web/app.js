@@ -197,7 +197,7 @@
  }
 
  const views={security:securityView,delivery:deliveryView,overview,projects,files,jobs,schedules,members,audit:auditView,operations,accounts};
- $('loginForm').addEventListener('submit',e=>{e.preventDefault();const submit=e.currentTarget.querySelector('button');submit.disabled=true;$('loginError').textContent='';(async()=>{try{const data=await api('/api/auth/login',{method:'POST',body:{email:$('email').value,password:$('password').value,otp:$('otp').value.trim()}});state.user=data.user;state.csrf=data.csrf;$('password').value='';$('otp').value='';await enter();}catch(error){$('loginError').textContent=error.message;}finally{submit.disabled=false;}})();});
+ $('loginForm').addEventListener('submit',e=>{e.preventDefault();const submit=e.currentTarget.querySelector('button');submit.disabled=true;$('loginError').textContent='';(async()=>{try{const otp=$('otp').value.trim();const data=await api('/api/auth/login',{method:'POST',body:{email:$('email').value,password:$('password').value,otp}});state.user=data.user;state.csrf=data.csrf;$('password').value='';$('otp').value='';/* A recovery code (not a six-digit authenticator code) was used up: open Account security so the remaining count is in view. */if(otp&&!/^\d{6}$/.test(otp))state.tab='security';await enter();}catch(error){$('loginError').textContent=error.message;}finally{submit.disabled=false;}})();});
  $('logout').onclick=()=>run(async()=>{await api('/api/auth/logout',{method:'POST'});showLogin();});
  $('refresh').onclick=()=>run(()=>enter());
  $('workspace').onchange=()=>run(async()=>{state.ws=state.workspaces.find(w=>w.id===$('workspace').value);state.tab='overview';await enter();});
