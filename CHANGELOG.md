@@ -1,5 +1,75 @@
 # Changelog
 
+## 2.1.0-rc3 - 18 December 2026
+
+Corrective release from a full code review of rc2. Every defect below was reproduced against
+unmodified rc2 before it was fixed. The 17 new regression tests in `tests/test_rc3_fixes.py`
+all fail on rc2 and all pass in rc3. No schema change and no new dependency.
+
+### Server
+
+- **A disabled workspace owner could never be removed.** The last-owner check counted active
+  owners but ignored whether the person being removed was one of them, so removing a disabled
+  owner returned 409. Disabling an already-disabled admin or owner also returned 409.
+- **Huge numbers caused HTTP 500.** `?before=` on the activity log and revision numbers above
+  SQLite's 64-bit limit raised `OverflowError`. They are now validated and return 422.
+  `before=0` is rejected instead of silently meaning "no filter".
+- **Blank names were saved.** A workspace, project, account, job or schedule named only with
+  spaces passed validation and was stored empty. Names are now trimmed and blank names rejected.
+- **Replaying a job submission could return 404.** Re-sending the same job with the same
+  Idempotency-Key after its source file was deleted failed instead of returning the stored job.
+- **Retrying a job with its own key did nothing.** The retry silently returned the old failed
+  job. It now returns 409 and asks for a new key.
+- **Users waiting to enrol in required two-step verification could not sign out other sessions.**
+  Listing sessions was allowed but revoking one returned 403.
+- **Timed-out sessions were listed as active** in Account security.
+- **IPv6 and mixed-case origins.** `DATAFORGE_ORIGIN=http://[::1]:8080` rejected every request,
+  and an origin written with capitals or a default port (`https://X.com:443`) blocked every write
+  as cross-origin. Origins are now normalised the way browsers send them.
+- **A full queue permanently paused schedules.** When a workspace had 100 queued jobs, a due
+  schedule was disabled. It now skips that run and tries again at the next interval.
+- **Enabling an unapproved pipeline schedule looked successful** and was then paused silently by
+  the worker. Approval is now checked when the schedule is enabled.
+- **Notifications could retry forever** if the process stopped mid-send every time. Expired
+  sends now respect the same six-attempt limit.
+- `cli prune --apply` no longer writes "Output removed" onto jobs that never had output.
+
+### Pipelines and the job runner
+
+- **Malformed node settings caused HTTP 500.** A joiner, sorter, expression, aggregator, router
+  or source whose settings had the wrong shape crashed the compiler. It now returns a 422 that
+  names the node and the setting.
+- **Sort order was lost unless the Sorter fed the target directly.** For example Source → Sorter
+  → Joiner → Preview (limit 2) returned the wrong top rows. Order is now carried through filters,
+  expressions, routers and the joiner's master side; if a sorted column is removed, the compiler
+  warns.
+- **Typed CSV parsing was looser than documented.** Number columns accepted `1_000` and non-Latin
+  digits; integer columns accepted non-Latin digits. Timestamps were stored as typed, so
+  `20240101T0900` sorted after `2024-01-01 10:00`. Timestamps are now stored in one canonical form.
+- **Clearer errors.** A bad value now names its row and column, and a query stopped by the time
+  or work limit says so instead of SQLite's bare "interrupted".
+
+### Web interface and designer
+
+- After changing your own role, or when a different user signed in on the same page, the wrong
+  page could load and stay on "Loading workspace…".
+- Success messages now clear after a few seconds and when you change page or sign out.
+- Buttons are disabled while their request runs, so a double click no longer creates two
+  workspaces, projects, files, accounts, schedules or retries.
+- Closing the recovery-codes dialog with Esc or Close now refreshes your account state.
+- Changing your password or turning off two-step verification shows a message on the sign-in screen.
+- The schedule interval is checked before sending (whole minutes, 1 to 43,200).
+- The Operations page shows the real build version instead of a hard-coded "2.1 RC1".
+- The Team designer no longer asks "Leave site?" right after a successful publish, and its
+  overview no longer calls it a single-user pilot.
+- The designer reports a non-JSON proxy error with its HTTP status instead of a parse error.
+
+### Verification
+
+See `evidence/rc3/` and `TEST_REPORT.md`. Browser-driven suites (team UI, business UI, designer
+bridge, browser-origin gate) were not re-run for rc3 because no browser was available in the
+build environment; run `python scripts/check_all.py --origin` before deploying.
+
 ## 2.1.0-rc2 - 23 November 2026
 
 Re-qualification of rc1 on a clean install from PyPI with the patched FastAPI, a full

@@ -35,6 +35,12 @@ class Settings:
         parts = urlsplit(origin)
         if parts.scheme not in ('https', 'http') or not parts.hostname or parts.path or parts.query or parts.fragment or parts.username:
             raise ValueError('DATAFORGE_ORIGIN must be an absolute origin without a path or credentials.')
+        # Browsers send Origin in lower case and without a default port, so store it the same way;
+        # otherwise every write would be rejected as cross-origin.
+        host = parts.hostname.lower()
+        default_port = {'http': 80, 'https': 443}[parts.scheme]
+        netloc = (f'[{host}]' if ':' in host else host) + (f':{parts.port}' if parts.port and parts.port != default_port else '')
+        origin = parts.scheme + '://' + netloc
         secure = parts.scheme == 'https'
         if not secure and parts.hostname not in ('localhost', '127.0.0.1', '::1'):
             raise ValueError('Non-loopback deployments require an HTTPS DATAFORGE_ORIGIN.')

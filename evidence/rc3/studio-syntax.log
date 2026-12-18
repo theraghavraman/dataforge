@@ -1,0 +1,2 @@
+PASS: 1 inline script(s) parse and match their CSP hash.
+PASS: 4 sample mappings, 5 source files and 9 target files are consistent.

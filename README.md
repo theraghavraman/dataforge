@@ -5,7 +5,7 @@ A visual ETL designer. You build a mapping by dragging sources, filters, joiners
 The repo has two parts:
 
 - `studio/`: the original browser app. It runs completely in the tab on DuckDB-WASM, with column-level lineage, a workflow designer, data quality rules, and export to Snowflake SQL, PySpark or dbt. This is what the live site serves: https://theraghavraman.github.io/dataforge/
-- The root: a team server (2.1.0-rc2) written in Python/FastAPI. Several people can share projects, and jobs and schedules keep running when nobody has the browser open.
+- The root: a team server (2.1.0-rc3) written in Python/FastAPI. Several people can share projects, and jobs and schedules keep running when nobody has the browser open.
 
 ## Trying the studio
 

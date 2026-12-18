@@ -60,6 +60,8 @@ def webhook_send(payload,message_id):
 def dispatch_once(settings,send_email=email_send,send_webhook=webhook_send):
     now=time.time();owner=secrets.token_hex(16)
     with transaction(settings,True) as db:
+        # A send whose lease expired (the process stopped mid-send) is retried, but only up to the same 6-attempt limit.
+        db.execute("UPDATE outbox SET status='failed',payload='',last_error='LeaseExpired',lease_owner=NULL WHERE status='sending' AND lease_until<? AND attempts>=6",(now,))
         db.execute("UPDATE outbox SET status='pending',lease_owner=NULL WHERE status='sending' AND lease_until<?",(now,))
         row=db.execute("SELECT * FROM outbox WHERE status='pending' AND next_at<=? ORDER BY created LIMIT 1",(now,)).fetchone()
         if not row:return False

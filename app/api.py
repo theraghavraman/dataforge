@@ -12,7 +12,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from . import __version__
@@ -20,7 +20,7 @@ from .config import Settings
 from .db import initialize, transaction, uid, canonical, audit, verify_audit
 from .security import (PH, COOKIE, email, validate_password, verify_password, create_user,
                        session_user, require_member, actor_can_run)
-from .models import (Login, PasswordChange, UserCreate, UserState, Named, Member, ProjectCreate,
+from .models import (MAX_INT, Login, PasswordChange, UserCreate, UserState, Named, Member, ProjectCreate,
                      ProjectSave, RestoreRevision, FileCreate, Job, Schedule, ScheduleState)
 from .validation import validate_document, decode_csv, validate_job
 from .identity import verify_factor, start_session, throttle
@@ -90,7 +90,9 @@ def create_app(settings=None):
                   openapi_url=None, lifespan=lifespan)
     app.state.settings = settings
     app.add_middleware(BodyLimit, limit=settings.request_limit)
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=[urlsplit(settings.origin).hostname])
+    origin_host = urlsplit(settings.origin).hostname
+    # An IPv6 origin such as http://[::1]:8080 arrives in the Host header in brackets.
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=[origin_host, f'[{origin_host}]'] if ':' in origin_host else [origin_host])
 
     @app.middleware('http')
     async def security_headers(request, call_next):
@@ -213,10 +215,10 @@ def create_app(settings=None):
             if not u['is_admin']: raise HTTPException(403, 'Administrator role required.')
             target = db.execute('SELECT * FROM users WHERE id=?', (user_id,)).fetchone()
             if not target: raise HTTPException(404, 'User not found.')
-            if target['is_admin'] and not payload.active:
+            if target['is_admin'] and target['active'] and not payload.active:
                 if db.execute('SELECT count(*) FROM users WHERE is_admin=1 AND active=1').fetchone()[0] <= 1:
                     raise HTTPException(409, 'The last active administrator cannot be disabled.')
-            if not payload.active:
+            if target['active'] and not payload.active:
                 owned = db.execute("SELECT workspace_id FROM memberships WHERE user_id=? AND role='owner'", (user_id,)).fetchall()
                 for row in owned:
                     count = db.execute("SELECT count(*) FROM memberships m JOIN users x ON x.id=m.user_id WHERE workspace_id=? AND role='owner' AND x.active=1", (row[0],)).fetchone()[0]
@@ -268,9 +270,10 @@ def create_app(settings=None):
     def remove_member(ws: str, user_id: str, request: Request):
         with transaction(settings, True) as db:
             u = session_user(db, request, settings); require_member(db, u, ws, 'owner')
-            old = db.execute('SELECT role FROM memberships WHERE workspace_id=? AND user_id=?', (ws, user_id)).fetchone()
+            old = db.execute('SELECT m.role, x.active FROM memberships m JOIN users x ON x.id=m.user_id WHERE m.workspace_id=? AND m.user_id=?', (ws, user_id)).fetchone()
             if not old: raise HTTPException(404, 'Member not found.')
-            if old['role'] == 'owner' and db.execute("SELECT count(*) FROM memberships m JOIN users x ON x.id=m.user_id WHERE workspace_id=? AND role='owner' AND x.active=1", (ws,)).fetchone()[0] <= 1:
+            # Only an active owner counts toward the minimum; a disabled owner can always be removed.
+            if old['role'] == 'owner' and old['active'] and db.execute("SELECT count(*) FROM memberships m JOIN users x ON x.id=m.user_id WHERE workspace_id=? AND role='owner' AND x.active=1", (ws,)).fetchone()[0] <= 1:
                 raise HTTPException(409, 'A workspace must retain an active owner.')
             db.execute('DELETE FROM memberships WHERE workspace_id=? AND user_id=?', (ws, user_id))
             db.execute('UPDATE schedules SET enabled=0 WHERE workspace_id=? AND actor=?', (ws, user_id))
@@ -385,7 +388,11 @@ def create_app(settings=None):
         if not re.fullmatch(r'[A-Za-z0-9_.:-]{8,120}', key): raise HTTPException(422, 'Supply an Idempotency-Key of 8 to 120 safe ASCII characters.')
         with transaction(settings, True) as db:
             u = session_user(db, request, settings); require_member(db, u, ws, 'editor')
-            body = payload.model_dump(); validate_job(db, ws, body)
+            body = payload.model_dump()
+            replay = db.execute('SELECT * FROM jobs WHERE workspace_id=? AND idempotency_key=?', (ws, key)).fetchone()
+            if replay is None:
+                # A replay returns the stored job even if its source files were deleted since.
+                validate_job(db, ws, body)
             row, created = enqueue(db, ws, u['user_id'], body, key)
             return JSONResponse({'job': public_job(row), 'created': created}, status_code=201 if created else 200)
 
@@ -449,7 +456,8 @@ def create_app(settings=None):
             row = db.execute('SELECT * FROM schedules WHERE id=? AND workspace_id=?', (sid, ws)).fetchone()
             if not row: raise HTTPException(404, 'Schedule not found.')
             if payload.enabled:
-                validate_job(db, ws, json.loads(row['payload']))
+                # Check approval now so the owner hears about it here, not through a silently paused schedule.
+                validate_job(db, ws, json.loads(row['payload']), enforce_approval=True)
                 if not actor_can_run(db, row['actor'], ws): raise HTTPException(409, 'The schedule creator no longer has execution permission. Create a new schedule.')
             db.execute('UPDATE schedules SET enabled=?,next_at=? WHERE id=?', (int(payload.enabled), time.time()+row['interval_seconds'], sid))
             audit(db, u['user_id'], ws, 'schedule.state_changed', sid, {'enabled': payload.enabled}); return {'ok': True}
@@ -462,11 +470,11 @@ def create_app(settings=None):
             audit(db, u['user_id'], ws, 'schedule.deleted', sid); return {'ok': True}
 
     @app.get('/api/workspaces/{ws}/audit')
-    def audit_events(ws: str, request: Request, before: int | None = None):
+    def audit_events(ws: str, request: Request, before: int | None = Query(None, ge=1, le=MAX_INT)):
         with transaction(settings, True) as db:
             u = session_user(db, request, settings); require_member(db, u, ws, 'owner')
             query = 'SELECT seq,at,actor,action,target,details,hash FROM audit WHERE workspace_id=? AND seq<? ORDER BY seq DESC LIMIT 100'
-            return [dict(r) for r in db.execute(query, (ws, before or 9223372036854775807))]
+            return [dict(r) for r in db.execute(query, (ws, before if before is not None else MAX_INT))]
 
     @app.get('/api/admin/operations')
     def operations(request: Request):

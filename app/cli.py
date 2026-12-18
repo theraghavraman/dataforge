@@ -125,7 +125,7 @@ def main():
             cutoff = time.time()-args.days*86400
             count = db.execute("SELECT count(*) FROM jobs WHERE status IN ('succeeded','failed','cancelled') AND finished<? AND result IS NOT NULL", (cutoff,)).fetchone()[0]
             if args.apply:
-                db.execute("UPDATE jobs SET result=NULL,error=coalesce(error,'Output removed by retention policy.') WHERE status IN ('succeeded','failed','cancelled') AND finished<?", (cutoff,))
+                db.execute("UPDATE jobs SET result=NULL,error=coalesce(error,'Output removed by retention policy.') WHERE status IN ('succeeded','failed','cancelled') AND finished<? AND result IS NOT NULL", (cutoff,))
                 audit(db, None, None, 'retention.applied', details={'outputs_removed': count, 'days': args.days})
             print(json.dumps({'dry_run': not args.apply, 'eligible_outputs': count, 'days': args.days}))
 

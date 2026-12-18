@@ -13,8 +13,9 @@
  const path=`/api/workspaces/${encodeURIComponent(ws)}/projects/${encodeURIComponent(pid)}`;
  async function api(url,opts={}){
   const response=await fetch(url,{...opts,credentials:'same-origin',headers:{'Content-Type':'application/json',...(csrf?{'X-CSRF-Token':csrf}:{}),...opts.headers},body:opts.body===undefined?undefined:JSON.stringify(opts.body)});
-  const data=await response.json();
-  if(!response.ok){const e=new Error(typeof data.detail==='string'?data.detail:data.detail?.message||'Server request failed.');e.status=response.status;throw e;}return data;
+  // A proxy error page (e.g. 502) is not JSON; report the status instead of a JSON parse error.
+  const data=await response.json().catch(()=>({detail:`Server returned an unexpected response (HTTP ${response.status}).`}));
+  if(!response.ok){const e=new Error(typeof data.detail==='string'?data.detail:data.detail?.message||`Server request failed (HTTP ${response.status}).`);e.status=response.status;throw e;}return data;
  }
  let session,project,role;
  try{
