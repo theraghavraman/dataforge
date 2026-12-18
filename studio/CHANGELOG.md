@@ -1,5 +1,19 @@
 # Business pilot derivative release
 
+## Studio polish - 18 December 2026
+
+- Fixed: month and date columns such as `order_month` (`2026-09`) were detected as phone numbers and masked in
+  Data Preview and Profile. Plain 7-digit IDs were flagged the same way. Phone detection now needs real phone
+  digits and separators, US SSN-shaped values go to National ID, and card numbers must pass a Luhn check.
+- Fixed: "1 sensitive columns masked" now reads "1 sensitive column masked".
+- Fixed: a cancelled pointer (system gesture or lost capture) no longer leaves a canvas drag attached to the
+  next mouse move.
+- Faster node dragging: links are redrawn at most once per animation frame instead of on every pointer event.
+- Sample names no longer carry internal phase labels ("Sales by region", "Customer history (SCD Type 2)").
+  Projects saved with the old names still get their sample data.
+- The Business control center button has its own shield icon; it looked like the theme switch's sun.
+- The welcome headline keeps "ready to use." on one line.
+
 ## 1.7.0-business.1
 
 See [IMPROVEMENTS.md](IMPROVEMENTS.md), [BUSINESS_READINESS.md](BUSINESS_READINESS.md) and [TEST_REPORT.md](TEST_REPORT.md). This is not an official upstream release or a production certification.
