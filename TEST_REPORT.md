@@ -1,3 +1,23 @@
+# Verification report - DataForge Team 2.1.0-rc3
+
+**Prepared 18 December 2026. All checks that could run in the rc3 build environment passed. Browser-driven suites were not re-run (no browser available); the rc2 results below still describe them. Production qualification NOT approved; that remains your operators' decision.**
+
+| rc3 check | Result | Log |
+| --- | --- | --- |
+| Backend tests (178 inherited + 17 new) | 195 passed | `evidence/rc3/backend-tests.log`, `backend-junit.xml` |
+| Real HTTP smoke | passed | `evidence/rc3/http_smoke.log` |
+| Bounded concurrency | passed | `evidence/rc3/load_smoke.log` |
+| Shipped launcher and example | passed | `evidence/rc3/package_smoke.log` |
+| Studio Node tests | 42 passed | `evidence/rc3/studio-node-tests.tap` |
+| Studio CSP hashes and sample files | passed | `evidence/rc3/studio-syntax.log` |
+| Python compile, JS syntax, `pip check` | passed | |
+| `pip-audit` (FastAPI 0.168.3, cryptography 50.0.2) | no known vulnerabilities | `evidence/rc3/pip-audit.log` |
+| Team UI, business UI, designer bridge, browser-origin gate | **not run** (no browser) | run `python scripts/check_all.py --origin` |
+
+The 17 tests in `tests/test_rc3_fixes.py` were also run against unmodified rc2: all 17 fail there and all pass in rc3. Runtime: CPython 3.13, SQLite 3.45.1, Node 22, Linux x86-64.
+
+---
+
 # Verification report - DataForge Team 2.1.0-rc2
 
 **Prepared 23 November 2026. 287 automated checks passed; none failed, blocked or skipped. Browser-origin gate PASSED. Dependency audit CLEAN. Production qualification NOT approved; that remains your operators' decision.**

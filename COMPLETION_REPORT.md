@@ -1,5 +1,10 @@
 # DataForge completion summary
 
+> **Update, 18 December 2026: 2.1.0-rc3.** A full code review of rc2 found and fixed 17 groups of
+> defects in the server, pipeline compiler, job runner, web interface and designer (see
+> `CHANGELOG.md`). 195 backend tests and every non-browser check pass; browser suites still need a
+> run on a machine with Chromium. The rc2 summary below is kept for history.
+
 **Delivered: DataForge Team 2.1.0-rc2 - locally implemented and tested business release candidate.**
 
 rc2 is a corrective re-qualification of rc1. On a clean install with the patched FastAPI, a dependency audit and a working browser-origin gate, it fixes six defects:

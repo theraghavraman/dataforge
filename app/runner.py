@@ -17,16 +17,22 @@ import time
 
 def quote_identifier(value): return '"' + value.replace('"', '""') + '"'
 
+# ASCII-only patterns: Python's int()/float() also accept spaces, '1_000' and non-Latin digits,
+# which would let malformed CSV values through as numbers.
+INTEGER_TEXT = re.compile(r'[+-]?[0-9]+', re.ASCII)
+REAL_TEXT = re.compile(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?', re.ASCII)
+
 def convert_value(value, kind):
     if kind == 'TEXT': return value
     if value == '': return None
     if kind == 'INTEGER':
-        if not re.fullmatch(r'[+-]?\d+', value.strip()): raise ValueError('Invalid integer in typed CSV input.')
-        number = int(value)
+        if not INTEGER_TEXT.fullmatch(value.strip()): raise ValueError(f'Invalid integer {value[:40]!r} in typed CSV input.')
+        number = int(value.strip())
         if not -(2**63) <= number < 2**63: raise ValueError('Integer is outside the signed 64-bit range.')
         return number
     if kind == 'REAL':
-        number = float(value)
+        if not REAL_TEXT.fullmatch(value.strip()): raise ValueError(f'Invalid number {value[:40]!r} in typed CSV input.')
+        number = float(value.strip())
         if not math.isfinite(number): raise ValueError('Non-finite number in typed CSV input.')
         return number
     if kind == 'BOOLEAN':
@@ -34,13 +40,20 @@ def convert_value(value, kind):
         if value.strip().lower() not in values: raise ValueError('Invalid boolean in typed CSV input.')
         return values[value.strip().lower()]
     if kind == 'DATE':
-        parsed = datetime.date.fromisoformat(value)
-        if parsed.isoformat() != value: raise ValueError('Dates must use YYYY-MM-DD.')
+        try: parsed = datetime.date.fromisoformat(value)
+        except ValueError: raise ValueError(f'Invalid date {value[:40]!r}; dates must use YYYY-MM-DD.') from None
+        if parsed.isoformat() != value: raise ValueError(f'Invalid date {value[:40]!r}; dates must use YYYY-MM-DD.')
         return value
     if kind == 'TIMESTAMP':
-        datetime.datetime.fromisoformat(value)
-        return value
+        try: parsed = datetime.datetime.fromisoformat(value.strip())
+        except ValueError: raise ValueError(f'Invalid timestamp {value[:40]!r}; use YYYY-MM-DD HH:MM[:SS].') from None
+        # Store one canonical text form so ORDER BY and comparisons sort chronologically.
+        return parsed.isoformat(sep=' ')
     raise ValueError('Unsupported source column type.')
+
+def _bad(value, kind):
+    try: convert_value(value, kind); return False
+    except ValueError: return True
 
 def execute(payload):
     started = time.monotonic()
@@ -75,9 +88,12 @@ def execute(payload):
         table = quote_identifier(source['table'])
         db.execute(f'CREATE TABLE {table}({cols})')
         def rows():
-            for row in reader:
-                if len(row) != len(headers): raise ValueError('CSV row width does not match its schema.')
-                yield [convert_value(v,k) for v,k in zip(row,kinds)]
+            for line, row in enumerate(reader, start=2):
+                if len(row) != len(headers): raise ValueError(f'CSV row {line} width does not match its schema.')
+                try: yield [convert_value(v,k) for v,k in zip(row,kinds)]
+                except ValueError as exc:
+                    bad = next((h for v,k,h in zip(row,kinds,headers) if _bad(v,k)), '?')
+                    raise ValueError(f'Row {line}, column {bad!r}: {exc}') from None
         db.executemany(f'INSERT INTO {table} VALUES({",".join("?" for _ in headers)})', rows())
     db.commit()
     allowed = {sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ, sqlite3.SQLITE_FUNCTION, sqlite3.SQLITE_RECURSIVE}
@@ -95,10 +111,16 @@ def execute(payload):
         return int(time.monotonic() > deadline or steps > 50_000_000)
     db.set_authorizer(authorize)
     db.set_progress_handler(progress, 10000)
-    cursor = db.execute(payload['sql'])  # Python execute rejects more than one statement.
-    if cursor.description is None: raise ValueError('Only a SELECT query returning rows is supported.')
-    columns = [d[0] for d in cursor.description]
-    rows = cursor.fetchmany(payload.get('max_rows', 10000) + 1)
+    try:
+        cursor = db.execute(payload['sql'])  # Python execute rejects more than one statement.
+        if cursor.description is None: raise ValueError('Only a SELECT query returning rows is supported.')
+        columns = [d[0] for d in cursor.description]
+        rows = cursor.fetchmany(payload.get('max_rows', 10000) + 1)
+    except sqlite3.OperationalError as exc:
+        if str(exc) == 'interrupted':
+            # The progress handler stopped the query; say why instead of SQLite's bare 'interrupted'.
+            raise ValueError(f"Query stopped: it ran past the {payload.get('timeout', 30)}-second limit or its work budget. Filter or aggregate earlier.") from None
+        raise
     if len(rows) > payload.get('max_rows', 10000): raise ValueError('Result exceeds 10,000 rows. Add a LIMIT or aggregate; no partial result was saved.')
     normalized = []
     for row in rows:

@@ -33,6 +33,7 @@ def install_operations_routes(app,settings):
             old=db.execute('SELECT * FROM jobs WHERE id=? AND workspace_id=?',(jid,ws)).fetchone()
             if not old:raise HTTPException(404,'Job not found.')
             if old['status'] not in ('failed','cancelled'):raise HTTPException(409,'Only failed or cancelled jobs can be retried.')
+            if key==old['idempotency_key']:raise HTTPException(409,'Use a new Idempotency-Key for a retry; this one belongs to the original job.')
             payload=json.loads(old['payload']);validate_job(db,ws,payload,enforce_approval=True)
             row,created=enqueue(db,ws,u['user_id'],payload,key)
             return JSONResponse({'job':public_job(row),'created':created},201 if created else 200)

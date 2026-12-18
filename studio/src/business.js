@@ -167,6 +167,9 @@ const Business = {
     this.recoveryTimer = setInterval(() => this.autoCheckpoint(), 5 * 60 * 1000);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { Repo.flush(); this.persistState(); } });
     window.addEventListener('beforeunload', e => {
+      // Inside the Team workspace the bridge tracks unpublished changes itself; warning here too
+      // would ask "Leave site?" even right after a successful publish.
+      if (window.DataForgeTeamBridge && !state.running && !Workflow.runState) return;
       const hasWork = Repo.project && (Repo.project.mappings.length + Repo.project.workflows.length + Repo.project.parameterSets.length > 0);
       const latestExport = ProjectUI.saved?.projectId === Repo.project.project.id && ProjectUI.saved?.hash === ProjectUI.fingerprint() && !Repo.dataChanged;
       const pending = Repo.db && !Repo.stale && Repo.signature() !== Repo.written;
@@ -285,7 +288,9 @@ const Business = {
       this.statusCard('Execution engine', Engine.ready ? 'Available' : 'Unavailable', Engine.ready ? 'Engine loaded. Validate and test each mapping before use.' : 'Design and export remain available; execution needs a working DuckDB dependency.', Engine.ready ? 'ok' : 'warn'),
       this.statusCard('Browser save', Repo.stale ? 'Conflict blocked' : !Repo.db ? 'Session only' : this.saveState === 'saved' ? 'Committed' : this.saveState, 'Browser storage is not a server backup.', Repo.stale || !Repo.db || this.saveState === 'error' ? 'warn' : 'ok'),
       this.statusCard('Logic recovery', String(this.points.length) + ' checkpoints', this.prefs.autoRecovery ? 'Automatic every 5 minutes when changed.' : 'Automatic checkpoints are off. Enable explicitly in Recovery.'),
-      this.statusCard('Deployment scope', 'Single-user pilot', 'No shared repository, sign-in, access roles or server-side execution.', 'warn'));
+      window.DataForgeTeamBridge
+        ? this.statusCard('Deployment scope', 'Team workspace', 'Signed in through DataForge Team. Publish to save logic to the shared project; source files stay in this tab.', 'ok')
+        : this.statusCard('Deployment scope', 'Single-user pilot', 'No shared repository, sign-in, access roles or server-side execution.', 'warn'));
     return h('div', null, cards,
       h('div', { class: 'business-note' }, h('strong', { text: 'Know the security boundary' }), h('p', { text: 'Password protection encrypts exported project files only. Browser projects, remembered source files and recovery checkpoints are not encrypted by this application. Preview masking is not access control.' })),
       h('section', { class: 'business-section' }, h('h3', { text: 'Storage and safeguards' }), h('p', { text: storage }), h('p', { class: 'small-muted', text: 'Persistent storage: ' + (this.persisted === null ? 'not reported' : this.persisted ? 'granted' : 'not granted') + '. Clearing site data can still remove all local work.' }),

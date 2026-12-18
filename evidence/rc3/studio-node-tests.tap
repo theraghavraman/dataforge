@@ -1,0 +1,262 @@
+TAP version 13
+# Subtest: HTML responds with restrictive content type and no-store
+ok 1 - HTML responds with restrictive content type and no-store
+  ---
+  duration_ms: 34.398283
+  type: 'test'
+  ...
+# Subtest: Script hash matches the actual served inline script
+ok 2 - Script hash matches the actual served inline script
+  ---
+  duration_ms: 22.496372
+  type: 'test'
+  ...
+# Subtest: Framing and MIME sniffing protections are HTTP headers
+ok 3 - Framing and MIME sniffing protections are HTTP headers
+  ---
+  duration_ms: 13.822052
+  type: 'test'
+  ...
+# Subtest: Referrer and device-permission restrictions are present
+ok 4 - Referrer and device-permission restrictions are present
+  ---
+  duration_ms: 15.067895
+  type: 'test'
+  ...
+# Subtest: Health response distinguishes static serving from execution validation
+ok 5 - Health response distinguishes static serving from execution validation
+  ---
+  duration_ms: 26.752817
+  type: 'test'
+  ...
+# Subtest: HEAD exposes headers but no response body
+ok 6 - HEAD exposes headers but no response body
+  ---
+  duration_ms: 10.25802
+  type: 'test'
+  ...
+# Subtest: Write methods are refused
+ok 7 - Write methods are refused
+  ---
+  duration_ms: 12.781889
+  type: 'test'
+  ...
+# Subtest: Project files, source, tests and configuration are not publicly served
+ok 8 - Project files, source, tests and configuration are not publicly served
+  ---
+  duration_ms: 17.122422
+  type: 'test'
+  ...
+# Subtest: Encoded traversal and unknown routes are refused
+ok 9 - Encoded traversal and unknown routes are refused
+  ---
+  duration_ms: 10.918553
+  type: 'test'
+  ...
+# Subtest: Local-only CSP removes external script and connection hosts
+ok 10 - Local-only CSP removes external script and connection hosts
+  ---
+  duration_ms: 17.299643
+  type: 'test'
+  ...
+# Subtest: CDN mode permits only the configured runtime hosts in connect-src
+ok 11 - CDN mode permits only the configured runtime hosts in connect-src
+  ---
+  duration_ms: 9.354024
+  type: 'test'
+  ...
+# Subtest: No remote font stylesheet is requested by the HTML
+ok 12 - No remote font stylesheet is requested by the HTML
+  ---
+  duration_ms: 13.225338
+  type: 'test'
+  ...
+# Subtest: Runtime assets are served with correct MIME types and revalidation
+ok 13 - Runtime assets are served with correct MIME types and revalidation
+  ---
+  duration_ms: 12.111767
+  type: 'test'
+  ...
+# Subtest: Runtime symlinks cannot expose files outside the served root
+ok 14 - Runtime symlinks cannot expose files outside the served root
+  ---
+  duration_ms: 14.105389
+  type: 'test'
+  ...
+# Subtest: Published sample files are served read-only with text MIME types
+ok 15 - Published sample files are served read-only with text MIME types
+  ---
+  duration_ms: 15.08321
+  type: 'test'
+  ...
+# Subtest: Sample routes refuse traversal, listings and other file types
+ok 16 - Sample routes refuse traversal, listings and other file types
+  ---
+  duration_ms: 13.721396
+  type: 'test'
+  ...
+# Subtest: Invalid deployment network modes fail at startup
+ok 17 - Invalid deployment network modes fail at startup
+  ---
+  duration_ms: 0.546998
+  type: 'test'
+  ...
+# Subtest: Compressed project codec preserves the full bundle
+ok 18 - Compressed project codec preserves the full bundle
+  ---
+  duration_ms: 52.704945
+  type: 'test'
+  ...
+# Subtest: AES-GCM encrypted project round trip uses the actual codec
+ok 19 - AES-GCM encrypted project round trip uses the actual codec
+  ---
+  duration_ms: 189.176902
+  type: 'test'
+  ...
+# Subtest: Wrong project password is rejected
+ok 20 - Wrong project password is rejected
+  ---
+  duration_ms: 158.310635
+  type: 'test'
+  ...
+# Subtest: Tampered encrypted project is rejected
+ok 21 - Tampered encrypted project is rejected
+  ---
+  duration_ms: 176.769578
+  type: 'test'
+  ...
+# Subtest: Encrypted envelope rejects a different hash algorithm
+ok 22 - Encrypted envelope rejects a different hash algorithm
+  ---
+  duration_ms: 1.47505
+  type: 'test'
+  ...
+# Subtest: Encrypted envelope rejects a non-integer work factor
+ok 23 - Encrypted envelope rejects a non-integer work factor
+  ---
+  duration_ms: 1.047974
+  type: 'test'
+  ...
+# Subtest: Malformed compressed input fails without returning a partial project
+ok 24 - Malformed compressed input fails without returning a partial project
+  ---
+  duration_ms: 3.837188
+  type: 'test'
+  ...
+# Subtest: Base64 padding and alphabets are validated
+ok 25 - Base64 padding and alphabets are validated
+  ---
+  duration_ms: 1.027661
+  type: 'test'
+  ...
+# Subtest: Transaction model: committed saves advance the revision
+ok 26 - Transaction model: committed saves advance the revision
+  ---
+  duration_ms: 1.896435
+  type: 'test'
+  ...
+# Subtest: Transaction model: unchanged content does not rewrite the record
+ok 27 - Transaction model: unchanged content does not rewrite the record
+  ---
+  duration_ms: 1.036259
+  type: 'test'
+  ...
+# Subtest: Transaction model: concurrent first saves allow only one writer
+ok 28 - Transaction model: concurrent first saves allow only one writer
+  ---
+  duration_ms: 3.866568
+  type: 'test'
+  ...
+# Subtest: Transaction model: same-tab saves are serialized in order
+ok 29 - Transaction model: same-tab saves are serialized in order
+  ---
+  duration_ms: 0.949379
+  type: 'test'
+  ...
+# Subtest: Transaction model: lost-update protection works without BroadcastChannel
+ok 30 - Transaction model: lost-update protection works without BroadcastChannel
+  ---
+  duration_ms: 1.907492
+  type: 'test'
+  ...
+# Subtest: Transaction model: stale tabs cannot overwrite stored source files
+ok 31 - Transaction model: stale tabs cannot overwrite stored source files
+  ---
+  duration_ms: 2.223513
+  type: 'test'
+  ...
+# Subtest: Transaction model: stale tabs cannot delete stored source files
+ok 32 - Transaction model: stale tabs cannot delete stored source files
+  ---
+  duration_ms: 2.523947
+  type: 'test'
+  ...
+# Subtest: Transaction model: quota failure retains the previous committed project
+ok 33 - Transaction model: quota failure retains the previous committed project
+  ---
+  duration_ms: 1.2418
+  type: 'test'
+  ...
+# Subtest: Transaction model: aborted writes reject instead of hanging
+ok 34 - Transaction model: aborted writes reject instead of hanging
+  ---
+  duration_ms: 1.280797
+  type: 'test'
+  ...
+# Subtest: Transaction model: a later retry can commit after a write failure
+ok 35 - Transaction model: a later retry can commit after a write failure
+  ---
+  duration_ms: 1.038488
+  type: 'test'
+  ...
+# Subtest: Transaction model: legacy records can be loaded and upgraded safely
+ok 36 - Transaction model: legacy records can be loaded and upgraded safely
+  ---
+  duration_ms: 1.348235
+  type: 'test'
+  ...
+# Subtest: Transaction model: checkpoints exclude source stores and run history
+ok 37 - Transaction model: checkpoints exclude source stores and run history
+  ---
+  duration_ms: 9.524792
+  type: 'test'
+  ...
+# Subtest: Transaction model: checkpoints retain parameter values and disclose that scope
+ok 38 - Transaction model: checkpoints retain parameter values and disclose that scope
+  ---
+  duration_ms: 4.702169
+  type: 'test'
+  ...
+# Subtest: Transaction model: automatic checkpoints skip unchanged logic
+ok 39 - Transaction model: automatic checkpoints skip unchanged logic
+  ---
+  duration_ms: 4.238086
+  type: 'test'
+  ...
+# Subtest: Transaction model: checkpoint retention is bounded to 10 records
+ok 40 - Transaction model: checkpoint retention is bounded to 10 records
+  ---
+  duration_ms: 22.706099
+  type: 'test'
+  ...
+# Subtest: Transaction model: oversized logic checkpoint is refused
+ok 41 - Transaction model: oversized logic checkpoint is refused
+  ---
+  duration_ms: 127.054752
+  type: 'test'
+  ...
+# Subtest: SHA-256 checkpoint digest detects accidental content changes
+ok 42 - SHA-256 checkpoint digest detects accidental content changes
+  ---
+  duration_ms: 1.968734
+  type: 'test'
+  ...
+1..42
+# tests 42
+# suites 0
+# pass 42
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 869.291808

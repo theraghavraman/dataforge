@@ -46,7 +46,7 @@ def session_user(db, request, settings, csrf=True):
     now = time.time()
     if not row or not row['active'] or row['expires'] <= now or row['last_seen'] <= now - settings.idle_seconds:
         raise HTTPException(401, 'Your session has expired. Sign in again.')
-    allowed_enrollment = request.url.path in ('/api/auth/me','/api/auth/logout','/api/auth/options','/api/auth/password','/api/auth/sessions') or request.url.path.startswith('/api/auth/mfa')
+    allowed_enrollment = request.url.path in ('/api/auth/me','/api/auth/logout','/api/auth/options','/api/auth/password','/api/auth/sessions') or request.url.path.startswith(('/api/auth/mfa','/api/auth/sessions/'))
     if settings.require_mfa and not allowed_enrollment and not db.execute('SELECT 1 FROM mfa WHERE user_id=? AND enabled=1', (row['user_id'],)).fetchone():
         raise HTTPException(403, 'Enroll in two-step verification before accessing workspace data.')
     if csrf and request.method not in ('GET', 'HEAD', 'OPTIONS'):

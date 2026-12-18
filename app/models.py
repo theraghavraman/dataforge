@@ -1,5 +1,10 @@
-from typing import Literal, Any
-from pydantic import BaseModel, ConfigDict, Field
+from typing import Annotated, Literal, Any
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+# Largest value SQLite can store as an INTEGER; bigger numbers would overflow and return 500.
+MAX_INT = 2**63 - 1
+# Display names: surrounding spaces are removed, and a name that is only spaces is rejected.
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 
 class Model(BaseModel):
     model_config = ConfigDict(extra='forbid', strict=True)
@@ -16,14 +21,14 @@ class PasswordChange(Model):
 
 class UserCreate(Model):
     email: str = Field(max_length=254)
-    name: str = Field(min_length=1, max_length=120)
+    name: Name
     password: str = Field(min_length=14, max_length=128)
 
 class UserState(Model):
     active: bool
 
 class Named(Model):
-    name: str = Field(min_length=1, max_length=120)
+    name: Name
 
 class Member(Model):
     email: str = Field(max_length=254)
@@ -33,11 +38,11 @@ class ProjectCreate(Named):
     document: dict[str, Any] = Field(default_factory=dict)
 
 class ProjectSave(ProjectCreate):
-    revision: int = Field(ge=1)
+    revision: int = Field(ge=1, le=MAX_INT)
 
 class RestoreRevision(Model):
-    revision: int = Field(ge=1)
-    restore_revision: int = Field(ge=1)
+    revision: int = Field(ge=1, le=MAX_INT)
+    restore_revision: int = Field(ge=1, le=MAX_INT)
 
 class FileCreate(Model):
     name: str = Field(min_length=1, max_length=180)
@@ -48,12 +53,12 @@ class Source(Model):
     table: str = Field(pattern=r'^[A-Za-z][A-Za-z0-9_]{0,47}$')
 
 class Job(Model):
-    name: str = Field(default='SQL job', min_length=1, max_length=120)
+    name: Name = 'SQL job'
     sql: str = Field(min_length=1, max_length=65536)
     sources: list[Source] = Field(default_factory=list, max_length=8)
 
 class Schedule(Model):
-    name: str = Field(min_length=1, max_length=120)
+    name: Name
     job: Job
     interval_seconds: int = Field(ge=60, le=2592000)
     enabled: bool = False
@@ -77,7 +82,7 @@ class RecoveryComplete(Model):
     new_password: str = Field(min_length=14, max_length=128)
 
 class PipelineRun(Model):
-    revision: int = Field(ge=1)
+    revision: int = Field(ge=1, le=MAX_INT)
     mapping_id: str = Field(min_length=1, max_length=128)
     target_id: str = Field(min_length=1, max_length=128)
     bindings: dict[str, str] = Field(default_factory=dict, max_length=8)

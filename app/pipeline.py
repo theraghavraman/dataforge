@@ -46,7 +46,7 @@ def expr(value):
 
 def compile_mapping(db,workspace,project,payload):
     try: return _compile_mapping(db,workspace,project,payload)
-    except (KeyError,TypeError,ValueError,IndexError,RecursionError) as exc:
+    except (KeyError,TypeError,ValueError,IndexError,AttributeError,RecursionError) as exc:
         fail('Invalid or unsupported mapping configuration ('+type(exc).__name__+').')
 
 
@@ -86,6 +86,12 @@ def _compile_mapping(db,workspace,project,payload):
             return rows[0]
         alias='dfn_'+str(len(ctes))
         sql='';names=[];order=[]
+        def carry(ref,keep):
+            # Row-preserving nodes keep an upstream sort (as (column, SQL) pairs) when every sorted column survives.
+            upstream=orders.get(ref,[])
+            if upstream and all(col in keep for col,_ in upstream):return list(upstream)
+            if upstream:warnings.append('Sort order could not be kept through '+str(node.get('name',nid))+' because a sorted column was removed or renamed. Add a Sorter closer to the target.')
+            return []
         if kind=='csv_source':
             if incoming:fail('Source nodes cannot have input links.')
             if group!='out':fail('Invalid CSV source output group.')
@@ -97,7 +103,9 @@ def _compile_mapping(db,workspace,project,payload):
             if not file:raise HTTPException(404,'Bound source not found in this workspace.')
             if hashlib.sha256(file['content']).hexdigest()!=file['sha256']:fail('Stored source checksum does not match its content.')
             names=next(csv.reader(io.StringIO(bytes(file['content']).decode('utf-8-sig'))))
-            ports=node.get('ports',{}).get('out',[])
+            ports=node.get('ports',{})
+            ports=ports.get('out',[]) if isinstance(ports,dict) else None
+            if not isinstance(ports,list) or not all(isinstance(p,dict) for p in ports):fail('Source '+str(node.get('name',nid))+' has a malformed saved schema. Refresh the mapping schema in the designer.')
             if ports and [p.get('name') for p in ports]!=names:fail('Saved source schema differs from the uploaded CSV header. Refresh the mapping schema first.')
             schema={}
             for port in ports:
@@ -111,6 +119,8 @@ def _compile_mapping(db,workspace,project,payload):
             if len(incoming)!=2:fail('Joiner requires master and detail only.')
             m,mcols=one('master');d,dcols=one('detail')
             clauses=[]
+            if not isinstance(c.get('conditions',[]),list) or not all(isinstance(x,dict) for x in c.get('conditions',[])):fail('Join conditions must be a list of master/detail column pairs.')
+            if not isinstance(c.get('detailAliases',{}),dict) or not all(isinstance(v,str) for v in c.get('detailAliases',{}).values() if v is not None):fail('Join detail aliases must map column names to text.')
             for pair in c.get('conditions',[]):
                 if pair.get('master') not in mcols or pair.get('detail') not in dcols:fail('Join condition refers to an unknown column.')
                 clauses.append('m.'+q(pair['master'])+' = d.'+q(pair['detail']))
@@ -120,6 +130,7 @@ def _compile_mapping(db,workspace,project,payload):
             if group=='reject':
                 if not c.get('reject'):fail('Join reject output is not enabled.')
                 names=mcols+['reject_reason','reject_node']
+                order=carry(m,mcols)
                 sql='SELECT m.*, '+literal('No matching detail row')+' AS reject_reason, '+literal(node.get('name',nid))+' AS reject_node FROM '+q(m)+' m WHERE NOT EXISTS (SELECT 1 FROM '+q(d)+' d WHERE '+on+')'
             else:
                 if group!='out':fail('Invalid joiner output group.')
@@ -132,6 +143,7 @@ def _compile_mapping(db,workspace,project,payload):
                     base=out;i=2
                     while out.casefold() in used:out=base+'_'+str(i);i+=1
                     used.add(out.casefold());names.append(out);fields.append('d.'+q(name)+' AS '+q(out))
+                order=carry(m,mcols)
                 sql='SELECT '+', '.join(fields)+' FROM '+q(m)+' m '+join_type+' JOIN '+q(d)+' d ON '+on
         elif kind=='union':
             if group!='out':fail('Invalid union output group.')
@@ -149,20 +161,23 @@ def _compile_mapping(db,workspace,project,payload):
         else:
             ref,cols=one();names=list(cols)
             if kind!='router' and group!='out':fail('Invalid output group for '+kind+'.')
-            if kind=='filter':sql='SELECT * FROM '+q(ref)+' WHERE '+expr(c.get('condition'))
+            for list_key in ('fields','keys','groups','groupBy','exclude'):
+                if list_key in c and (not isinstance(c[list_key],list) or (list_key in ('fields','keys','groups') and not all(isinstance(x,dict) for x in c[list_key]))):
+                    fail(f'{node.get("name",nid)}: "{list_key}" has the wrong shape. Re-save the mapping in the designer.')
+            if kind=='filter':sql='SELECT * FROM '+q(ref)+' WHERE '+expr(c.get('condition'));order=carry(ref,cols)
             elif kind=='expression':
                 fields=c.get('fields',[]);excluded=c.get('exclude',[])
                 if any(f.get('setVariable') for f in fields):fail('Stateful variable assignments are not supported by the read-only server runner.')
                 if any(x not in cols for x in excluded):fail('Excluded expression column is not in the input.')
                 derived=unique([f.get('name','').strip() for f in fields]) if fields else []
                 kept=[x for x in cols if x not in excluded and x.casefold() not in {y.casefold() for y in derived}]
-                names=kept+derived
+                names=kept+derived;order=carry(ref,kept)
                 sql='SELECT '+', '.join([q(x) for x in kept]+[expr(f.get('expression'))+' AS '+q(f['name'].strip()) for f in fields])+' FROM '+q(ref)
             elif kind=='sorter':
                 for k in c.get('keys',[]):
                     if k.get('column') not in cols or k.get('direction','ASC') not in ('ASC','DESC'):fail('Invalid sorter key or direction.')
-                    order.append(q(k['column'])+' '+k.get('direction','ASC')+' NULLS LAST')
-                sql='SELECT '+('DISTINCT ' if c.get('distinct') else '')+'* FROM '+q(ref)+(' ORDER BY '+', '.join(order) if order else '')
+                    order.append((k['column'],q(k['column'])+' '+k.get('direction','ASC')+' NULLS LAST'))
+                sql='SELECT '+('DISTINCT ' if c.get('distinct') else '')+'* FROM '+q(ref)+(' ORDER BY '+', '.join(f for _,f in order) if order else '')
             elif kind=='aggregator':
                 group_by=c.get('groupBy',[]);fields=c.get('fields',[])
                 if any(x not in cols for x in group_by):fail('Group-by column is not in the input.')
@@ -177,7 +192,7 @@ def _compile_mapping(db,workspace,project,payload):
                 if direction not in ('ASC','DESC') or c.get('position','top') not in ('top','bottom'):fail('Invalid rank direction or position.')
                 if c.get('position')=='bottom':direction='ASC' if direction=='DESC' else 'DESC'
                 over=('PARTITION BY '+', '.join(q(x) for x in groups)+' ' if groups else '')+'ORDER BY '+q(column)+' '+direction+' NULLS LAST'
-                names=cols+[rank];order=[q(x) for x in groups]+[q(rank)+' ASC']
+                names=cols+[rank];order=[(x,q(x)) for x in groups]+[(rank,q(rank)+' ASC')]
                 sql='SELECT * FROM (SELECT *, '+fn+'() OVER ('+over+') AS '+q(rank)+' FROM '+q(ref)+') WHERE '+q(rank)+' <= '+str(n)
                 warnings.append('Tied ROW_NUMBER values have no stable tie-breaker unless the mapping defines one.')
             elif kind=='router':
@@ -193,15 +208,15 @@ def _compile_mapping(db,workspace,project,payload):
                     if group not in keys:fail('Unknown router output group.')
                     i=keys.index(group);pred=predicates[i];extra=''
                     if not c.get('multiple',True) and i:pred+=' AND NOT ('+' OR '.join(predicates[:i])+')'
-                sql='SELECT *'+extra+' FROM '+q(ref)+' WHERE '+pred
+                sql='SELECT *'+extra+' FROM '+q(ref)+' WHERE '+pred;order=carry(ref,cols)
             elif kind in TARGETS:
                 if c.get('mode') not in (None,'','overwrite'):fail('Server targets produce a result artifact; append/merge modes are not supported.')
-                sql='SELECT * FROM '+q(ref);order=orders.get(ref,[])
+                sql='SELECT * FROM '+q(ref);order=carry(ref,cols)
                 if kind=='preview_target':
                     limit=c.get('limit',1000)
                     if type(limit) is not int or not 1<=limit<=10000:fail('Preview limit must be between 1 and 10,000.')
                     # Final ordering is applied outside this CTE; apply it before LIMIT too.
-                    if order:sql+=' ORDER BY '+', '.join(order)
+                    if order:sql+=' ORDER BY '+', '.join(f for _,f in order)
                     sql+=' LIMIT '+str(limit)
                 warnings.append('Target '+node.get('name',nid)+' produces a retained server result; it does not write to a configured filesystem path.')
             else:fail('Unsupported portable node.')
@@ -213,7 +228,7 @@ def _compile_mapping(db,workspace,project,payload):
     if set(payload.bindings)!=bindings_used:fail('Bindings must match exactly the source nodes feeding the selected target.')
     if len(sources)>8:fail('Server jobs support at most eight bound sources.')
     sql='WITH '+',\n'.join(ctes)+'\nSELECT * FROM '+q(final)
-    if orders.get(final):sql+=' ORDER BY '+', '.join(orders[final])
+    if orders.get(final):sql+=' ORDER BY '+', '.join(f for _,f in orders[final])
     if len(sql)>65536:fail('Compiled SQL exceeds the 64 KiB execution limit.')
     meta={'project_id':project['id'],'revision':project['revision'],'mapping_id':payload.mapping_id,'target_id':payload.target_id,
           'document_sha256':hashlib.sha256(project['document'].encode()).hexdigest(),'compiler':'portable-sqlite-v1','lineage':lineage}

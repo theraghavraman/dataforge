@@ -50,6 +50,11 @@ class Worker:
                     # Coalesce missed intervals rather than flooding the queue after downtime.
                     db.execute('UPDATE schedules SET next_at=? WHERE id=?', (now+schedule['interval_seconds'], schedule['id']))
                 except HTTPException as exc:
+                    if exc.status_code == 429:
+                        # A full queue is temporary: skip this run and try again next interval.
+                        db.execute('UPDATE schedules SET next_at=? WHERE id=?', (now+schedule['interval_seconds'], schedule['id']))
+                        audit(db, None, schedule['workspace_id'], 'schedule.skipped_queue_full', schedule['id'])
+                        continue
                     db.execute('UPDATE schedules SET enabled=0 WHERE id=?', (schedule['id'],))
                     audit(db, None, schedule['workspace_id'], 'schedule.paused_on_error', schedule['id'], {'status_code': exc.status_code})
 

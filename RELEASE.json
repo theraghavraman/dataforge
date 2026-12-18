@@ -1,14 +1,13 @@
 {
   "product": "DataForge Team",
-  "version": "2.1.0-rc2",
-  "prepared_date": "2026-11-23",
-  "supersedes": "2.1.0-rc1",
-  "classification": "locally tested single-host business release candidate",
-  "passed_checks": 287,
+  "version": "2.1.0-rc3",
+  "prepared_date": "2026-12-18",
+  "supersedes": "2.1.0-rc2",
+  "classification": "locally tested single-host business release candidate (corrective)",
   "failed_checks": 0,
   "blocked_checks": 0,
   "production_approved": false,
-  "browser_origin_gate": "PASSED on a loopback HTTP origin with real Chromium navigation; repeat at the deployed HTTPS origin",
+  "browser_origin_gate": "Passed for rc2; not re-run for rc3 (no browser available). Repeat at the deployed HTTPS origin.",
   "dependency_qualification": "Clean install from PyPI (FastAPI 0.165.0, cryptography 50.0.2); pip check and pip-audit clean on 2026-11-23; no hash lockfile shipped",
   "rc2_fixes": [
     "cryptography bound forced vulnerable 47.x",
@@ -18,7 +17,7 @@
     "unclear sandbox resource-limit error",
     "designer test hard-coded browser path"
   ],
-  "upgrade_action_required": "Set DATAFORGE_TRUSTED_PROXIES; remove 'header_up -X-Forwarded-For' from Caddyfile; install new requirements",
+  "upgrade_action_required": "None beyond rc2. Replace the application files and restart the API, worker and maintenance services.",
   "server_execution": "13-node portable visual compiler; restricted SQLite over CSV",
   "duckdb_native_execution": "Not provisioned or verified",
   "live_oidc_s3_external_delivery": "Not qualified with production providers",
@@ -28,5 +27,33 @@
   ],
   "qa_runtime": "CPython 3.12.3, SQLite 3.45.1, Linux x86-64 (rc1: CPython 3.13.5)",
   "integrity_manifest": "SHA256SUMS.release",
-  "account_and_secret_policy": "No runtime database, configured accounts, production credentials or private keys included"
+  "account_and_secret_policy": "No runtime database, configured accounts, production credentials or private keys included",
+  "rc3_verification": {
+    "backend_tests": "195 passed (178 inherited + 17 new rc3 regression tests)",
+    "http_smoke": "passed",
+    "bounded_concurrency": "passed",
+    "package_launcher": "passed",
+    "studio_node_tests": "42 passed; inline-script CSP hashes and sample files verified",
+    "dependency_audit": "pip check and pip-audit clean on 2026-12-18 (FastAPI 0.168.3, cryptography 50.0.2)",
+    "not_rerun": "Browser-driven suites (team UI, business UI, designer bridge, browser-origin gate): no browser in the rc3 build environment. Run scripts/check_all.py --origin before deploying."
+  },
+  "rc3_fixes": [
+    "disabled owners could not be removed; re-disabling a user returned 409",
+    "oversized integers in audit paging and revision numbers returned 500",
+    "blank names were saved",
+    "job replay returned 404 after its source was deleted",
+    "retry with the original key silently did nothing",
+    "MFA-pending users could not revoke other sessions",
+    "timed-out sessions listed as active",
+    "IPv6 and mixed-case origins rejected every request or write",
+    "full queue permanently paused schedules",
+    "enabling an unapproved pipeline schedule was silently paused later",
+    "notifications could retry forever after repeated crashes",
+    "malformed node settings returned 500",
+    "sort order lost unless the sorter fed the target directly",
+    "typed CSV accepted 1_000 and non-Latin digits; timestamps sorted wrongly",
+    "bare \"interrupted\" error on query limits",
+    "web UI: wrong page after role change, sticky notices, double-submit duplicates, recovery dialog, stale build label",
+    "designer: false leave-site warning after publish, misleading single-user text"
+  ]
 }

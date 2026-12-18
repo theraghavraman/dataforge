@@ -121,7 +121,7 @@ def install_identity_routes(app, settings):
     def list_sessions(request: Request):
         with transaction(settings,True) as db:
             u=session_user(db,request,settings)
-            rows=db.execute('SELECT token_hash,created,last_seen,expires FROM sessions WHERE user_id=? AND expires>? ORDER BY created DESC',(u['user_id'],time.time())).fetchall()
+            rows=db.execute('SELECT token_hash,created,last_seen,expires FROM sessions WHERE user_id=? AND expires>? AND last_seen>? ORDER BY created DESC',(u['user_id'],time.time(),time.time()-settings.idle_seconds)).fetchall()
             return [{'id':digest(r['token_hash']), 'created':r['created'],'last_seen':r['last_seen'],'expires':r['expires'],'current':r['token_hash']==u['token_hash']} for r in rows]
 
     @app.delete('/api/auth/sessions/{session_id}')
