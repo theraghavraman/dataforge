@@ -2,7 +2,7 @@
 # Run from the project root: docker compose -f deploy/compose.example.yaml --env-file /etc/dataforge/compose.env config
 # Bind-mounted directories and keys must already be owned by UID 10001, mode 0700/0600.
 x-common: &common
-  image: dataforge-team:2.1.0-rc2
+  image: dataforge-team:2.1.0-rc3
   build:
     context: ..
     dockerfile: deploy/Dockerfile
