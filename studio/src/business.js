@@ -160,7 +160,7 @@ const Business = {
       await this.refreshPoints();
     } catch (_) { this.metadataError = true; }
     this.ready = true;
-    if (!$('#btnBusiness')) $('#btnAbout').before(h('button', { id: 'btnBusiness', class: 'tb icon', type: 'button', title: 'Business control center', 'aria-label': 'Business control center', html: svgIcon('settings'), onclick: () => this.open() }));
+    if (!$('#btnBusiness')) $('#btnAbout').before(h('button', { id: 'btnBusiness', class: 'tb icon', type: 'button', title: 'Business control center', 'aria-label': 'Business control center', html: svgIcon('shield'), onclick: () => this.open() }));
     if (Repo.channel) Repo.channel.onmessage = e => { if (e.data?.type === 'saved' && e.data.tab !== Repo.tabId && e.data.revision !== Repo._expectedRecord) this.conflict(); };
     if (Repo.db) Repo.db.addEventListener('close', () => { Repo.db = null; Repo.mode = 'memory'; this.setSave('memory'); toast('Browser storage closed. Export the project to keep your work.', 'error'); });
     await this.stats(); this.renderStatus();
