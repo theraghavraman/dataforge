@@ -323,6 +323,46 @@ await check('SQL node: two inputs, detected types, one statement only', async ()
   expect(issues.some((m) => /Only one statement/.test(m)), 'second statement not rejected: ' + JSON.stringify(issues));
   return 'join over input and input2: ' + ports;
 });
+await check('SCD2: a NULL part of a composite business key still matches its current row (preview and Run)', async () => {
+  const ids = await page.evaluate(() => {
+    const { Actions: A, Graph, History, Repo, state } = DataForge;
+    Repo.createMapping();
+    [['csv_source', 60, 60], ['csv_source', 60, 260], ['scd2', 360, 160], ['csv_target', 660, 80], ['csv_target', 660, 260]].forEach(([t, x, y]) => A.addNode(t, x, y));
+    const [inc, dim, scd, tDim, tChg] = state.doc.nodes.map((n) => n.id);
+    A.link(inc, scd, null, 'incoming'); A.link(dim, scd, null, 'dimension'); A.link(scd, tDim, 'dimension'); A.link(scd, tChg, 'changes');
+    Object.assign(Graph.node(scd).config, { businessKeys: ['country', 'region'], tracked: ['segment'], effectiveSource: 'column:load_date' });
+    History.commit(); return { inc, dim, scd, tDim, tChg };
+  });
+  const dimCsv = 'customer_sk,country,region,segment,effective_from,effective_to,is_current\n1,,west,gold,2026-01-01,9999-12-31,Y\n2,US,west,gold,2026-01-01,9999-12-31,Y\n';
+  await page.evaluate(async ([id, csv]) => DataForge.Actions.attachFile(id, new File([csv], 'dim.csv')), [ids.dim, dimCsv]);
+  // (NULL, west) is the case under test; (US, west) is the non-null control. Dates are fixed so the output is exact.
+  const cases = {
+    unchanged: { segment: 'gold', dimension: ['1,,west,gold,2026-01-01,9999-12-31,Y', '2,US,west,gold,2026-01-01,9999-12-31,Y'], changes: [] },
+    changed: { segment: 'silver',
+      dimension: ['1,,west,gold,2026-01-01,2026-01-31,N', '2,US,west,gold,2026-01-01,2026-01-31,N', '3,US,west,silver,2026-02-01,9999-12-31,Y', '4,,west,silver,2026-02-01,9999-12-31,Y'],
+      changes: ['1,,west,gold,2026-01-01,2026-01-31,N,EXPIRED', '2,US,west,gold,2026-01-01,2026-01-31,N,EXPIRED', '3,US,west,silver,2026-02-01,9999-12-31,Y,CHANGED_NEW_VERSION', '4,,west,silver,2026-02-01,9999-12-31,Y,CHANGED_NEW_VERSION'] }
+  };
+  for (const [name, want] of Object.entries(cases)) {
+    const incCsv = `country,region,segment,load_date\n,west,${want.segment},2026-02-01\nUS,west,${want.segment},2026-02-01\n`;
+    await page.evaluate(async ([id, csv]) => DataForge.Actions.attachFile(id, new File([csv], 'incoming.csv')), [ids.inc, incCsv]);
+    await page.waitForTimeout(900);
+    const got = {};
+    for (const group of ['dimension', 'changes']) {
+      got['preview ' + group] = await page.evaluate(async ([id, group]) => {
+        await DataForge.Preview.node(id, group);
+        return DataForge.state.preview.rows.map((r) => r.map((v) => v ?? '').join(',')).sort();
+      }, [ids.scd, group]);
+    }
+    await run(page); const s = await summary(page); expect(s?.ok, name + ' run ' + JSON.stringify(s));
+    for (const [group, tgt] of [['dimension', ids.tDim], ['changes', ids.tChg]])
+      got['run ' + group] = await page.evaluate(async (tgt) => (await (await fetch(DataForge.state.outputs[tgt].url)).text()).trim().split('\n').slice(1).filter(Boolean).sort(), tgt);
+    for (const [label, rows] of Object.entries(got)) {
+      const expected = want[label.split(' ')[1]];
+      expect(JSON.stringify(rows) === JSON.stringify(expected), `${name}, ${label}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(rows)}`);
+    }
+  }
+  return 'unchanged: no new version · changed: both keys expire and version · preview matches Run';
+});
 await check('Excel: write a workbook, read it back with types and a chosen sheet', async () => {
   const [src, , tgt] = await newMapping(page, [['csv_source', 60, 100], ['filter', 330, 100], ['excel_target', 600, 100]], [[0, 1], [1, 2]]);
   await page.evaluate(async ([src, tgt]) => {

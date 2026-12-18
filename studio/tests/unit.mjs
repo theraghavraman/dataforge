@@ -75,3 +75,13 @@ await test('Transaction model: automatic checkpoints skip unchanged logic',async
 await test('Transaction model: checkpoint retention is bounded to 10 records',async()=>{const r=runtime();for(let i=0;i<13;i++){r.Repo.project.project.name='Version '+i;await r.Business.checkpoint({force:true});}assert.equal(r.Business.points.length,10);});
 await test('Transaction model: oversized logic checkpoint is refused',async()=>{const r=runtime();r.Repo.project.project.description='x'.repeat(4*2**20);await assert.rejects(r.Business.checkpoint({force:true}),/4 MiB/);assert.equal(r.Business.points.length,0);});
 await test('SHA-256 checkpoint digest detects accidental content changes',async()=>{const r=runtime();assert.notEqual(await r.Business.digest('first'),await r.Business.digest('second'));});
+await test('SCD2 decides NEW from the active-row match, not from a business key that can be NULL',()=>{
+  const defs={},box={Registry:{register:(k,d)=>{defs[k]=d;}}};vm.createContext(box);
+  vm.runInContext(['const qid = ','const qstr = ','const sameName = '].map(s=>cut(html,s,'\n')).join('\n')+'\n'+cut(html,'function scdPorts(','const DQ_RULE_TYPES'),box);
+  const ports=(...n)=>n.map(name=>({name,type:'VARCHAR'})),config={...defs.scd2.defaultConfig(),businessKeys:['country','region'],tracked:['segment'],effectiveSource:'column:load_date'};
+  const sql=defs.scd2.compile({config},{group:'dimension',inputs:{incoming:{ref:'inc',ports:ports('country','region','segment','load_date')},dimension:{ref:'dim',ports:ports('customer_sk','country','region','segment','effective_from','effective_to','is_current')}}});
+  assert.match(sql,/active_dim AS \(SELECT \*, 1 AS __df_matched FROM dim d WHERE /);
+  assert.match(sql,/CASE WHEN d\.__df_matched IS NULL THEN 'NEW'/);
+  assert.doesNotMatch(sql,/WHEN d\."(country|region)" IS NULL/);
+  assert.match(sql,/LEFT JOIN active_dim d ON i\."country" IS NOT DISTINCT FROM d\."country" AND i\."region" IS NOT DISTINCT FROM d\."region"/);
+});
