@@ -3,7 +3,7 @@ name: Pages
 # Publishes the browser studio as the site root, so https://theraghavraman.github.io/dataforge/ opens the app
 # directly. Nothing goes live until the build is checked and every sample mapping in studio/samples has run in a
 # real browser and reproduced the files in studio/samples/target. Only what a visitor needs is published:
-# index.html, LICENSE and samples/ (catalog, mappings, source and target files). Tests, scripts, package files
+# index.html, LICENSE, samples/ (catalog, mappings, source and target files) and site/about. Tests, scripts, package files
 # and release evidence stay in the repository.
 # Requires Settings > Pages > Source: GitHub Actions.
 
@@ -12,6 +12,7 @@ on:
     branches: [main]
     paths:
       - 'studio/**'
+      - 'site/**'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -64,6 +65,7 @@ jobs:
           rm -rf ../_site && mkdir ../_site
           cp index.html LICENSE ../_site/
           cp -R samples ../_site/samples
+          cp -R ../site/about ../_site/about   # the download page, at /about/
           echo "Publishing $(find ../_site -type f | wc -l) files:"
           (cd ../_site && find . -type f | sort)
           echo "index_sha256=$(sha256sum index.html | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
@@ -92,7 +94,7 @@ jobs:
           WANT: ${{ needs.build.outputs.index_sha256 }}
         run: |
           set -euo pipefail
-          for path in "" samples/catalog.json samples/source/customers.csv samples/target/customers_clean.csv; do
+          for path in "" about/ samples/catalog.json samples/source/customers.csv samples/target/customers_clean.csv; do
             code=$(curl -s -o /dev/null -w '%{http_code}' "${SITE}${path}")
             echo "${code} ${SITE}${path}"
             [ "$code" = 200 ] || { echo "::error::${SITE}${path} returned HTTP ${code}"; exit 1; }
